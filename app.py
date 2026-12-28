@@ -1,0 +1,57 @@
+import streamlit as st
+
+from groq_client import generate_post
+
+MAX_CHARS = 3000
+
+st.set_page_config(page_title="LinkedIn Post Generator", page_icon="✍️")
+
+# session_state keeps values between Streamlit reruns
+st.session_state.setdefault("post", "")
+st.session_state.setdefault("confirmed", False)
+
+
+def reset_confirmation():
+    """A changed post must be confirmed again."""
+    st.session_state.confirmed = False
+
+
+def create_post():
+    # Callbacks run before widgets are drawn, so we may set the text area here
+    if not st.session_state.topic.strip():
+        st.session_state.error = "Enter a topic first."
+        return
+    st.session_state.post = generate_post(
+        topic=st.session_state.topic,
+        key_points=st.session_state.key_points,
+        tone=st.session_state.tone,
+        length=st.session_state.length,
+        language=st.session_state.language,
+        hashtags=st.session_state.hashtags,
+    )[:MAX_CHARS]
+    reset_confirmation()
+
+
+st.title("LinkedIn Post Generator")
+
+st.text_input("Topic", key="topic", placeholder="What I learned building my first app")
+st.text_area("Key points (optional)", key="key_points")
+col1, col2, col3 = st.columns(3)
+col1.selectbox("Tone", ["Professional", "Casual", "Storytelling", "Educational"], key="tone")
+col2.selectbox("Length", ["Short", "Medium", "Long"], index=1, key="length")
+col3.text_input("Language", value="English", key="language")
+st.toggle("Add hashtags", value=True, key="hashtags")
+
+st.button("Generate", type="primary", on_click=create_post)
+if error := st.session_state.pop("error", None):
+    st.error(error)
+
+st.text_area("Your post", key="post", height=300, max_chars=MAX_CHARS,
+             on_change=reset_confirmation)
+st.caption(f"{len(st.session_state.post)} / {MAX_CHARS} characters")
+st.button("Regenerate", on_click=create_post, disabled=not st.session_state.post)
+
+st.divider()
+st.button("Connect LinkedIn", disabled=True, help="Added in step 3")
+st.checkbox("I have reviewed this post and want to publish it", key="confirmed")
+st.button("Post to LinkedIn", disabled=True, help="Added in step 4")
