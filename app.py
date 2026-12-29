@@ -21,14 +21,19 @@ def create_post():
     if not st.session_state.topic.strip():
         st.session_state.error = "Enter a topic first."
         return
-    st.session_state.post = generate_post(
-        topic=st.session_state.topic,
-        key_points=st.session_state.key_points,
-        tone=st.session_state.tone,
-        length=st.session_state.length,
-        language=st.session_state.language,
-        hashtags=st.session_state.hashtags,
-    )[:MAX_CHARS]
+    try:
+        post = generate_post(
+            topic=st.session_state.topic,
+            key_points=st.session_state.key_points,
+            tone=st.session_state.tone,
+            length=st.session_state.length,
+            language=st.session_state.language,
+            hashtags=st.session_state.hashtags,
+        )
+    except RuntimeError as error:
+        st.session_state.error = str(error)
+        return
+    st.session_state.post = post[:MAX_CHARS]
     reset_confirmation()
 
 
