@@ -1,7 +1,7 @@
 import streamlit as st
 
 from groq_client import generate_post
-from linkedin_client import current_user, handle_redirect, login_url
+from linkedin_client import current_user, handle_redirect, login_url, publish_post
 
 MAX_CHARS = 3000
 
@@ -38,6 +38,27 @@ def create_post():
     reset_confirmation()
 
 
+def publish():
+    user = current_user()
+    text = st.session_state.post.strip()
+    # An edit made just before the click unticks the box, so check it again
+    if not (user and text and st.session_state.confirmed):
+        st.session_state.publish_result = ("error", "Review and tick the box first.")
+        return
+    if text == st.session_state.get("last_posted"):
+        st.session_state.publish_result = ("error", "You already posted this text.")
+        return
+    visibility = "PUBLIC" if st.session_state.audience == "Anyone" else "CONNECTIONS"
+    try:
+        publish_post(user, text, visibility)
+    except RuntimeError as error:
+        st.session_state.publish_result = ("error", str(error))
+    else:
+        st.session_state.last_posted = text
+        st.session_state.publish_result = ("success", "Posted! Check your LinkedIn profile.")
+    reset_confirmation()
+
+
 st.title("LinkedIn Post Generator")
 handle_redirect()
 
@@ -66,5 +87,12 @@ else:
         st.link_button("Connect LinkedIn", login_url())
     except (KeyError, FileNotFoundError):
         st.error("LinkedIn settings are missing from Secrets.")
+st.radio("Who can see it", ["Connections only", "Anyone"], key="audience",
+         on_change=reset_confirmation)
 st.checkbox("I have reviewed this post and want to publish it", key="confirmed")
-st.button("Post to LinkedIn", disabled=True, help="Added in step 4")
+st.button("Post to LinkedIn", on_click=publish,
+          disabled=not (user and st.session_state.post.strip()
+                        and st.session_state.confirmed))
+if result := st.session_state.pop("publish_result", None):
+    kind, message = result
+    (st.success if kind == "success" else st.error)(message)
