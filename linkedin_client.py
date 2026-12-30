@@ -86,3 +86,33 @@ def current_user():
         del st.session_state["linkedin"]
         return None
     return user
+
+
+def publish_post(user, text, visibility):
+    """Publish a text post, or raise RuntimeError with a readable message."""
+    body = {
+        "author": user["author"],
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {"com.linkedin.ugc.ShareContent": {
+            "shareCommentary": {"text": text},
+            "shareMediaCategory": "NONE",
+        }},
+        "visibility": {"com.linkedin.ugc.MemberNetworkVisibility": visibility},
+    }
+    try:
+        response = requests.post(
+            "https://api.linkedin.com/v2/ugcPosts",
+            json=body,
+            headers={"Authorization": f"Bearer {user['token']}",
+                     "X-Restli-Protocol-Version": "2.0.0"},
+            timeout=20,
+        )
+    except requests.RequestException:
+        raise RuntimeError("No reply from LinkedIn. Check your profile before "
+                           "trying again, as the post may have gone through.")
+    if response.status_code == 401:
+        st.session_state.pop("linkedin", None)
+        raise RuntimeError("LinkedIn login expired. Connect again.")
+    if response.status_code != 201:
+        raise RuntimeError(f"LinkedIn refused the post ({response.status_code}): "
+                           f"{response.text[:200]}")
