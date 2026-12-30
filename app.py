@@ -1,6 +1,7 @@
 import streamlit as st
 
 from groq_client import generate_post
+from linkedin_client import current_user, handle_redirect, login_url
 
 MAX_CHARS = 3000
 
@@ -38,6 +39,7 @@ def create_post():
 
 
 st.title("LinkedIn Post Generator")
+handle_redirect()
 
 st.text_input("Topic", key="topic", placeholder="What I learned building my first app")
 st.text_area("Key points (optional)", key="key_points")
@@ -57,6 +59,12 @@ st.caption(f"{len(st.session_state.post)} / {MAX_CHARS} characters")
 st.button("Regenerate", on_click=create_post, disabled=not st.session_state.post)
 
 st.divider()
-st.button("Connect LinkedIn", disabled=True, help="Added in step 3")
+if user := current_user():
+    st.success(f"Connected to LinkedIn as {user['name']}")
+else:
+    try:
+        st.link_button("Connect LinkedIn", login_url())
+    except (KeyError, FileNotFoundError):
+        st.error("LinkedIn settings are missing from Secrets.")
 st.checkbox("I have reviewed this post and want to publish it", key="confirmed")
 st.button("Post to LinkedIn", disabled=True, help="Added in step 4")
